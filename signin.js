@@ -1,5 +1,6 @@
 const EXTENSION_ID = "bkdookojcllllkhhnmmnkljjhpalbahe";
 const SCOPE = "https://www.googleapis.com/auth/youtube.readonly";
+const EDIT_SCOPE = "https://www.googleapis.com/auth/youtube.force-ssl";
 const status = document.getElementById("status");
 const button = document.getElementById("connect");
 let nonce = new URLSearchParams(location.hash.slice(1)).get("request");
@@ -26,6 +27,9 @@ async function init() {
   const config = await send({ type: "ready" });
   if (finished) return;
   if (!/^[0-9]+-[a-zA-Z0-9_-]+\.apps\.googleusercontent\.com$/.test(config.clientId)) throw new Error();
+  const scopes = config.edit === true ? [SCOPE, EDIT_SCOPE] : [SCOPE];
+  button.textContent = config.edit === true ? "Connect Google — enable playlist editing" : "Connect Google — read-only";
+  document.getElementById("permission").textContent = config.edit === true ? "Editing access requested. Google grants broader YouTube editing capabilities; MyWatchLater uses them only to remove playlist entries after your confirmation. No uploaded video deletion." : "Read-only access to your YouTube playlists.";
   // Google requires the current library to load from its own origin.
   await new Promise((resolve, reject) => {
     const script = document.createElement("script");
@@ -34,16 +38,16 @@ async function init() {
   });
   if (finished) return;
   const client = google.accounts.oauth2.initTokenClient({
-    client_id: config.clientId, scope: SCOPE, include_granted_scopes: false,
+    client_id: config.clientId, scope: scopes.join(" "), include_granted_scopes: false,
     callback: async response => {
       if (finished) return;
       finished = true; button.disabled = true; clearTimeout(expiry);
       try {
-        if (response.error || !google.accounts.oauth2.hasGrantedAllScopes(response, SCOPE)) throw new Error();
+        if (response.error || !google.accounts.oauth2.hasGrantedAllScopes(response, ...scopes)) throw new Error();
         const grant = { access_token: response.access_token, token_type: response.token_type, expires_in: response.expires_in, scope: response.scope };
         await send({ type: "grant", grant });
         grant.access_token = "";
-        show("Connected. Return to MyWatchLater and click Read my playlists. You may close this page.");
+        show("Connected. Return to MyWatchLater. Playlists load automatically if enabled; otherwise click Read my playlists. You may close this page.");
       } catch {
         try { await send({ type: "cancel" }); } catch {}
         show("Authorization or handoff failed. Start again from the extension; share only a short Google error name if one appeared.");
@@ -52,7 +56,7 @@ async function init() {
     error_callback: () => { end("Google's sign-in window could not complete. Start again from the extension."); }
   });
   button.disabled = false;
-  show("Ready. Click Connect Google to approve read-only YouTube access.");
+  show(config.edit === true ? "Ready. Click Connect Google to approve YouTube editing access." : "Ready. Click Connect Google to approve read-only YouTube access.");
   button.addEventListener("click", () => {
     if (finished) return;
     button.disabled = true; show("Complete the Google authorization popup.");
