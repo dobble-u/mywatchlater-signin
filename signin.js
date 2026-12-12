@@ -56,7 +56,9 @@ async function init() {
   button.addEventListener("click", () => {
     if (finished) return;
     button.disabled = true; show("Complete the Google authorization popup.");
-    try { client.requestAccessToken({ prompt: "select_account" }); }
+    // Empty prompt avoids GIS's default forced account chooser, while allowing
+    // Google to request authentication/consent when required. Not silent refresh.
+    try { client.requestAccessToken({ prompt: "" }); }
     catch { end("Unable to open Google authorization. Start again from the extension."); }
   });
 }
